@@ -1,0 +1,83 @@
+# Local lab stack for the Mattermost OAuth state lab.
+#
+# Two services, both on a private compose network:
+#
+#   mm-db      Postgres. Holds the Mattermost database, including the plugin's
+#              key/value table (pluginkeyvaluestore) that scripts/verify-state.ps1
+#              reads. The credentials come from .env.
+#
+#   mm-server  Mattermost Team Edition, serving http://localhost:8065. It is
+#              configured entirely through environment variables, so the config
+#              file inside the container is never edited by hand.
+#
+# Container names are fixed to mm-db and mm-server because the README, the
+# screenshots and scripts/verify-state.ps1 address them by name.
+#
+# Nothing in this file is specific to the vulnerability: the plugin is installed
+# and configured afterwards, from the System Console.
+#
+# Usage:
+#   Copy-Item .env.example .env    (then edit .env)
+#   docker compose up -d
+
+services:
+  mm-db:
+    image: postgres:15-alpine
+    container_name: mm-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      # Named volume, so the database survives `docker compose down`.
+      - mm-postgres-data:/var/lib/postgresql/data
+    ports:
+      # Only needed if you want to run psql from Windows instead of through
+      # `docker exec mm-db psql ...`. Change the host side if 5432 is taken.
+      - "${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mm-server:
+    # Pin a version tag instead of `latest` if you want a fixed baseline.
+    image: mattermost/mattermost-team-edition:latest
+    container_name: mm-server
+    restart: unless-stopped
+    depends_on:
+      mm-db:
+        condition: service_healthy
+    ports:
+      - "8065:8065"
+    environment:
+      # Database connection. Built from the same values the database uses.
+      MM_SQLSETTINGS_DRIVERNAME: postgres
+      MM_SQLSETTINGS_DATASOURCE: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@mm-db:5432/${POSTGRES_DB}?sslmode=disable&connect_timeout=10
+      # The public URL. The plugin builds its OAuth redirect URI from this, and
+      # the mock identity provider has to send the browser back to it.
+      MM_SERVICESETTINGS_SITEURL: ${MM_SITE_URL}
+      # Local mode is what lets `mmctl --local` run inside the container, which
+      # is how the two lab accounts are created in the quick start.
+      MM_SERVICESETTINGS_ENABLELOCALMODE: "true"
+    volumes:
+      # Named volumes for the directories Mattermost writes to. Named volumes
+      # keep the image's file ownership, which avoids permission problems that
+      # bind mounts run into on Windows.
+      - mm-config:/mattermost/config
+      - mm-data:/mattermost/data
+      - mm-logs:/mattermost/logs
+      - mm-plugins:/mattermost/plugins
+      - mm-client-plugins:/mattermost/client/plugins
+      - mm-bleve-indexes:/mattermost/bleve-indexes
+
+volumes:
+  mm-postgres-data:
+  mm-config:
+  mm-data:
+  mm-logs:
+  mm-plugins:
+  mm-client-plugins:
+  mm-bleve-indexes:

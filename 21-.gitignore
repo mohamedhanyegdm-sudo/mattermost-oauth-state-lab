@@ -1,0 +1,67 @@
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Certificates, keys and anything a CA or a TLS tool leaves behind.
+# setup/gen-cert.ps1 writes these into certs/; the two .key files are secrets
+# and must never be committed.
+certs/
+certs/mattermost-lab-ca.crt
+certs/mattermost-lab-ca.key
+certs/server.crt
+certs/server.key
+*.pem
+*.key
+*.crt
+*.cer
+*.pfx
+*.p12
+*.csr
+*.srl
+*.jks
+
+# Mock identity provider
+mock-idp/__pycache__/
+mock-idp/*.pyc
+mock-idp/node_modules/
+mock-idp/dist/
+mock-idp/bin/
+mock-idp/obj/
+mock-idp/*.log
+
+# Plugin release tarballs and local bundles
+*.tar.gz
+pr183-bundle/
+dist/
+build/
+bin/
+obj/
+
+# PowerShell
+*.ps1xml
+*.pssc
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# Editors and IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.vs/
+
+# OS
+.DS_Store
+
+# Logs and database dumps
+*.log
+*.sqlite
+*.db
+dumps/
